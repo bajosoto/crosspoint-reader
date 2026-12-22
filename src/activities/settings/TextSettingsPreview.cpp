@@ -4,6 +4,7 @@
 #include <Epub/ParsedText.h>
 #include <Epub/blocks/BlockStyle.h>
 #include <Epub/blocks/TextBlock.h>
+#include <Epub/hyphenation/Hyphenator.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -36,6 +37,8 @@ void relayout(PreviewLayout& layout, const GfxRenderer& renderer, int fontId, in
   style.alignment = toCssAlign(SETTINGS.paragraphAlignment);
   style.textAlignDefined = true;  // honor the user's choice; RTL auto-detected from text
 
+  // The sample is in the UI language. The reader sets the book's language when it loads a chapter.
+  Hyphenator::setPreferredLanguage(LANGUAGE_CODES[static_cast<size_t>(I18N.getLanguage())]);
   ParsedText parsed(SETTINGS.hyphenationEnabled != 0, SETTINGS.getFocusReading(), style,
                     SETTINGS.paragraphIndentSpaces);
 

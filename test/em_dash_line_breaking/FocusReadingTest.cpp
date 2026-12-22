@@ -127,6 +127,28 @@ TEST(FocusReading, OtherLanguages) {
   EXPECT_EQ(split("happened", FocusReading::FirstSyllable), "happ|ened");
 }
 
+TEST(FocusReading, ElidedArticlesKeepTheSyllablesOfTheWord) {
+  {
+    const LanguageScope language("fr");
+    EXPECT_EQ(split("l'université", FocusReading::Syllables), "l'univer|sité");
+    EXPECT_EQ(split("l’université", FocusReading::FirstSyllable), "l’uni|versité");
+    EXPECT_EQ(split("l'enfant", FocusReading::FirstSyllable), "l'en|fant");
+    EXPECT_EQ(split("aujourd'hui", FocusReading::Syllables), "au|jourd'hui");
+  }
+  {
+    const LanguageScope language("it");
+    EXPECT_EQ(split("nell'oscurità", FocusReading::Syllables), "nell'oscu|rità");
+  }
+  const LanguageScope language("en");
+  EXPECT_EQ(split("family's", FocusReading::Syllables), "fam|ily's");
+}
+
+TEST(FocusReading, TripleLettersKeepTheSyllableBreak) {
+  const LanguageScope language("de");
+  EXPECT_EQ(split("Schifffahrt", FocusReading::Syllables), "Schiff|fahrt");
+  EXPECT_EQ(split("Schifffahrt", FocusReading::FirstSyllable), "Schiff|fahrt");
+}
+
 TEST(FocusReading, PrefixFitsTheFixedBuffers) {
   for (const char* language : {"en", "de", "ru", ""}) {
     const LanguageScope scope(language);
@@ -140,7 +162,10 @@ TEST(FocusReading, PrefixFitsTheFixedBuffers) {
           EXPECT_EQ(bytes % letter.size(), 0u);
         }
       }
-      EXPECT_LE(focusReadingPrefixBytes("Donaudampfschifffahrtsgesellschaft", mode), FOCUS_READING_MAX_CODEPOINTS);
+      for (const char* word : {"Donaudampfschifffahrtsgesellschaft", "dell'internazionalizzazione",
+                               "abcdefghijkl'internationalization", "''''''l'internationalization"}) {
+        EXPECT_LE(focusReadingPrefixBytes(word, mode), FOCUS_READING_MAX_CODEPOINTS) << word;
+      }
     }
   }
   EXPECT_EQ(focusReadingPrefixBytes("word", FocusReading::Off), 0u);

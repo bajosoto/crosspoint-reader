@@ -86,21 +86,30 @@ size_t splitByLetterPairs(const Letters& letters, const size_t maxPrefix) {
 
 // 0 when the word has no syllable break.
 size_t splitBySyllable(const Letters& letters, const FocusReading mode, const size_t maxPrefix) {
-  // Patterns reject apostrophes, so "mother's" is split as "mother".
+  // Patterns reject apostrophes, so only the longer side counts: "mother" in "mother's",
+  // "université" in "l'université".
   const auto apostrophe =
       std::find_if(letters.begin(), letters.end(), [](const CodepointInfo& c) { return isApostrophe(c.value); });
   const Letters* stem = &letters;
-  Letters shortened;
+  Letters longerSide;
+  size_t skipped = 0;
   if (apostrophe != letters.end()) {
-    shortened.assign(letters.begin(), apostrophe);
-    stem = &shortened;
+    if (apostrophe - letters.begin() > letters.end() - (apostrophe + 1)) {
+      longerSide.assign(letters.begin(), apostrophe);
+    } else {
+      longerSide.assign(apostrophe + 1, letters.end());
+      skipped = apostrophe + 1 - letters.begin();
+    }
+    stem = &longerSide;
   }
+  if (skipped >= maxPrefix) return 0;
+  const size_t maxSplit = maxPrefix - skipped;
 
   const size_t length = stem->size();
   const auto breaks = Hyphenator::syllableBreakIndexes(*stem);
   size_t split = 0;
   for (const size_t candidate : breaks) {
-    if (candidate > maxPrefix) break;
+    if (candidate > maxSplit) break;
     if (split != 0 && distanceFromTarget(candidate, length) > distanceFromTarget(split, length)) break;
     split = candidate;
     if (mode == FocusReading::FirstSyllable) break;
@@ -108,12 +117,14 @@ size_t splitBySyllable(const Letters& letters, const FocusReading mode, const si
   if (split == 0) return 0;
 
   // Syllables often end between double letters ("hap-pen"): move to the nearer side of the pair.
-  if ((*stem)[split - 1].value == (*stem)[split].value) {
+  // Three equal letters ("Schiff-fahrt") already keep a pair on one side.
+  const auto sameLetter = [stem](const size_t a, const size_t b) { return (*stem)[a].value == (*stem)[b].value; };
+  if (sameLetter(split - 1, split) && !sameLetter(split - 2, split) && !sameLetter(split, split + 1)) {
     const bool after =
-        split < maxPrefix && distanceFromTarget(split + 1, length) <= distanceFromTarget(split - 1, length);
+        split < maxSplit && distanceFromTarget(split + 1, length) <= distanceFromTarget(split - 1, length);
     split = after ? split + 1 : split - 1;
   }
-  return split;
+  return skipped + split;
 }
 
 }  // namespace

@@ -115,6 +115,11 @@ constexpr uint32_t HEADER_SIZE = sizeof(uint8_t) + sizeof(int) + sizeof(float) +
                                  sizeof(uint8_t) + sizeof(bool) + sizeof(uint32_t) + sizeof(uint32_t) +
                                  sizeof(uint32_t) + sizeof(uint32_t) + sizeof(uint32_t) + sizeof(int8_t) +
                                  sizeof(uint8_t) + sizeof(uint8_t) + sizeof(uint8_t);
+
+void applyBookLanguage(const Epub& epub) {
+  Hyphenator::setPreferredLanguage(epub.getLanguage());
+  ComplexShaper::setDocumentLanguage(epub.getLanguage().c_str());
+}
 }  // namespace
 
 // Out-of-line so the unique_ptr<ChapterHtmlSlimParser> in BuildContext can be
@@ -192,6 +197,9 @@ void Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
 }
 
 bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
+  // Dictionary definitions follow the book's language, also when no chapter has to be built.
+  applyBookLanguage(*epub);
+
   if (!Storage.openFileForRead("SCT", filePath, file)) {
     return false;
   }
@@ -501,8 +509,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const std::function<void(
   ctx->parser->setTextSpacing(spec.characterSpacing, spec.wordSpacingPercent);
   ctx->parser->setParagraphIndentSpaces(spec.paragraphIndentSpaces);
   ctx->parser->setPublisherFonts(spec.publisherFonts);
-  Hyphenator::setPreferredLanguage(epub->getLanguage());
-  ComplexShaper::setDocumentLanguage(epub->getLanguage().c_str());
+  applyBookLanguage(*epub);
   build_ = std::move(ctx);
 
   if (!build_->parser->beginParse()) {
