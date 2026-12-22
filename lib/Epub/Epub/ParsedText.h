@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "FocusReading.h"
 #include "WordStore.h"
 #include "blocks/BlockStyle.h"
 #include "blocks/TextBlock.h"
@@ -99,7 +100,7 @@ class ParsedText {
   uint8_t wordSpacingPercent = 100;
   uint8_t paragraphIndentSpaces;
   bool hyphenationEnabled;
-  bool focusReadingEnabled;
+  FocusReading focusReading;
   bool isNaturalAlign;
   bool hasRtlWord;
   bool hasComplexWord = false;
@@ -147,12 +148,12 @@ class ParsedText {
   std::vector<uint16_t> calculateWordWidths(const GfxRenderer& renderer, int fontId);
 
  public:
-  explicit ParsedText(const bool hyphenationEnabled = false, const bool focusReadingEnabled = false,
+  explicit ParsedText(const bool hyphenationEnabled = false, const FocusReading focusReading = FocusReading::Off,
                       const BlockStyle& blockStyle = BlockStyle(), const uint8_t paragraphIndentSpaces = 2)
       : blockStyle(blockStyle),
         paragraphIndentSpaces(paragraphIndentSpaces),
         hyphenationEnabled(hyphenationEnabled),
-        focusReadingEnabled(focusReadingEnabled),
+        focusReading(focusReading),
         isNaturalAlign(false),
         hasRtlWord(false) {}
   ~ParsedText() = default;

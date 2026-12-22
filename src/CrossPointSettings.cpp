@@ -16,6 +16,7 @@
 
 #include "I18nKeys.h"
 #include "ReaderFontSizes.h"
+#include "ReaderFocusReading.h"
 #include "ReaderLineSpacing.h"
 #include "SettingsList.h"
 #include "fontIds.h"
@@ -382,13 +383,18 @@ ReaderRenderSpec CrossPointSettings::readerRenderSpec(const uint16_t viewportWid
   spec.embeddedStyle = embeddedStyle != 0;
   // Same layout as Display, so switching between them keeps the section cache.
   spec.imageRendering = imageRendering == IMAGES_DISPLAY_BW ? static_cast<uint8_t>(IMAGES_DISPLAY) : imageRendering;
-  spec.focusReadingEnabled = focusReadingEnabled != 0;
+  spec.focusReading = getFocusReading();
 #if CROSSPOINT_VECTOR_FONTS
   if (spec.embeddedStyle && publisherFonts <= static_cast<uint8_t>(PublisherFonts::All)) {
     spec.publisherFonts = static_cast<PublisherFonts>(publisherFonts);
   }
 #endif
   return spec;
+}
+
+FocusReading CrossPointSettings::getFocusReading() const {
+  const FocusReading mode = FOCUS_READING_MODES[focusReadingIndex(focusReadingEnabled)];
+  return focusSkipCommonWords ? skippingCommonWords(mode) : mode;
 }
 
 float CrossPointSettings::getReaderLineCompression() const {

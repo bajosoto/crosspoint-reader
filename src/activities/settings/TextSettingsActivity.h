@@ -41,7 +41,8 @@ class TextSettingsActivity final : public UiTabListActivity {
     Count
   };
   enum class StyleRow {
-    FocusReading,
+    FocusReading,  // option popup, not a checkbox
+    FocusSkipCommon,
     Hyphenation,
     EmbeddedStyle,
     AntiAliasing,

@@ -66,7 +66,7 @@ class ChapterHtmlSlimParserTest : public ::testing::TestWithParam<const char*> {
                                static_cast<uint16_t>(renderer.getScreenWidth()),
                                static_cast<uint16_t>(renderer.getScreenHeight()),
                                false,
-                               false,
+                               FocusReading::Off,
                                {},
                                true,
                                "",
@@ -2559,7 +2559,7 @@ TEST(ParagraphIndentation, OverridesNonnegativeCssAndPreservesHangingIndent) {
       style.alignment = CssTextAlign::Left;
       style.textIndentDefined = true;
       style.textIndent = cssIndent;
-      ParsedText text(false, false, style, spaces);
+      ParsedText text(false, FocusReading::Off, style, spaces);
       text.addWord("word", EpdFontFamily::REGULAR);
       bool sawLine = false;
       text.layoutAndExtractLines(renderer, 0, 200, [&](std::unique_ptr<TextBlock> line, auto) {
@@ -2572,7 +2572,7 @@ TEST(ParagraphIndentation, OverridesNonnegativeCssAndPreservesHangingIndent) {
   for (uint8_t spaces : {0, 2}) {
     BlockStyle style;
     style.alignment = CssTextAlign::Left;
-    ParsedText text(false, false, style, spaces);
+    ParsedText text(false, FocusReading::Off, style, spaces);
     text.addWord("word", EpdFontFamily::REGULAR);
     text.layoutAndExtractLines(
         renderer, 0, 200, [&](std::unique_ptr<TextBlock> line, auto) { EXPECT_EQ(line->wordXpos(0), 4 * spaces); });
@@ -2587,7 +2587,7 @@ TEST(ParagraphIndentation, PreservesAlignmentEligibilityAndScaledSpaceRounding) 
       style.alignment = alignment;
       style.textIndentDefined = true;
       style.textIndent = 0;
-      ParsedText text(false, false, style, spaces);
+      ParsedText text(false, FocusReading::Off, style, spaces);
       text.addWord("word", EpdFontFamily::REGULAR);
       text.layoutAndExtractLines(renderer, 0, 200, [&](std::unique_ptr<TextBlock> line, auto) {
         if (alignment == CssTextAlign::Left)
@@ -2599,7 +2599,7 @@ TEST(ParagraphIndentation, PreservesAlignmentEligibilityAndScaledSpaceRounding) 
   }
   BlockStyle style;
   style.alignment = CssTextAlign::Left;
-  ParsedText text(false, false, style, 2);
+  ParsedText text(false, FocusReading::Off, style, 2);
   text.addWord("word", EpdFontFamily::REGULAR);
   text.layoutAndExtractLines(
       renderer, 0, 200, [&](std::unique_ptr<TextBlock> line, auto) { EXPECT_EQ(line->wordXpos(0), 6); }, true, 0, 75);
@@ -2610,7 +2610,7 @@ TEST(ParagraphIndentation, ReducesOnlyFirstLineAvailableWidth) {
   BlockStyle style;
   style.alignment = CssTextAlign::Left;
   for (uint8_t spaces : {1, 2, 5}) {
-    ParsedText text(false, false, style, spaces);
+    ParsedText text(false, FocusReading::Off, style, spaces);
     text.addWord("ab", EpdFontFamily::REGULAR);
     text.addWord("cd", EpdFontFamily::REGULAR);
     unsigned lines = 0;
@@ -2646,7 +2646,7 @@ TEST(TextSpacingLayout, TrackingSeparatesCjkTokensAndScalesWordSpaces) {
     BlockStyle style;
     style.alignment = CssTextAlign::Left;
     style.textIndentDefined = true;
-    ParsedText text(hyphenation, false, style, 0);
+    ParsedText text(hyphenation, FocusReading::Off, style, 0);
     text.addWord("一二三", EpdFontFamily::REGULAR);
     text.addWord("四五", EpdFontFamily::REGULAR);
     unsigned lines = 0;
@@ -2674,7 +2674,7 @@ TEST(TextSpacingLayout, WordSpacingChangesWrapThreshold) {
     BlockStyle style;
     style.alignment = CssTextAlign::Left;
     style.textIndentDefined = true;
-    ParsedText text(false, false, style, 0);
+    ParsedText text(false, FocusReading::Off, style, 0);
     text.addWord("ab", EpdFontFamily::REGULAR);
     text.addWord("cd", EpdFontFamily::REGULAR);
     unsigned lines = 0;
@@ -2688,7 +2688,7 @@ TEST(TextSpacingLayout, CachedPageRestoresSpacing) {
   BlockStyle style;
   style.alignment = CssTextAlign::Left;
   style.textIndentDefined = true;
-  ParsedText text(false, false, style);
+  ParsedText text(false, FocusReading::Off, style);
   text.addWord("一二三", EpdFontFamily::REGULAR);
   text.addWord("四五", EpdFontFamily::REGULAR);
   const ScopedTempDir tempDir;
@@ -2803,7 +2803,7 @@ TEST(TextSpacingLayout, ParagraphMarkerSurvivesBidiAndOnlyMarksFirstExtractedLin
     style.isRtl = true;
     style.directionDefined = true;
     style.alignment = CssTextAlign::Right;
-    ParsedText text(false, focus, style, 0);
+    ParsedText text(false, focus ? FocusReading::LetterPairs : FocusReading::Off, style, 0);
     text.addWord("אחד", EpdFontFamily::REGULAR);
     text.addWord("alpha", EpdFontFamily::REGULAR);
     text.addWord("beta", EpdFontFamily::REGULAR);
@@ -2834,7 +2834,7 @@ TEST(KoreanLayout, HangulWordsStayWholeAndWrapAtSpaces) {
     BlockStyle style;
     style.alignment = CssTextAlign::Left;
     style.textIndentDefined = true;
-    ParsedText text(false, false, style, 0);
+    ParsedText text(false, FocusReading::Off, style, 0);
     text.addWord("가나다", EpdFontFamily::REGULAR);
     text.addWord("라마", EpdFontFamily::REGULAR);
     text.addWord("3개를", EpdFontFamily::REGULAR);
@@ -2855,7 +2855,7 @@ TEST(KoreanLayout, JustifiedHangulStretchesOnlyWordSpaces) {
   BlockStyle style;
   style.alignment = CssTextAlign::Justify;
   style.textIndentDefined = true;
-  ParsedText text(false, false, style, 0);
+  ParsedText text(false, FocusReading::Off, style, 0);
   for (const char* word : {"가나", "다라", "마바", "사아"}) text.addWord(word, EpdFontFamily::REGULAR);
   unsigned lines = 0;
   text.layoutAndExtractLines(renderer, 0, 60, [&](std::unique_ptr<TextBlock> line, auto) {
@@ -2874,7 +2874,7 @@ TEST(KoreanLayout, HangulGluedAcrossInlineStyleIsUnbreakable) {
   BlockStyle style;
   style.alignment = CssTextAlign::Justify;
   style.textIndentDefined = true;
-  ParsedText text(false, false, style);
+  ParsedText text(false, FocusReading::Off, style);
   text.addWord("가나", EpdFontFamily::REGULAR);
   text.addWord("한국", EpdFontFamily::REGULAR);
   text.addWord("어", EpdFontFamily::BOLD, false, /*attachToPrevious=*/true);
@@ -2892,7 +2892,7 @@ TEST(TextDecorationPosition, StrikeUsesGlyphBodyAndFollowsScriptScaling) {
   GfxRenderer renderer;
   constexpr int top = 20;
   for (const auto script : {EpdFontFamily::REGULAR, EpdFontFamily::SUP, EpdFontFamily::SUB}) {
-    ParsedText text(false, false, BlockStyle{}, 0);
+    ParsedText text(false, FocusReading::Off, BlockStyle{}, 0);
     text.addWord("example", static_cast<EpdFontFamily::Style>(EpdFontFamily::STRIKETHROUGH | script));
     text.layoutAndExtractLines(renderer, 0, 200, [&](std::unique_ptr<TextBlock> line, uint32_t) {
       renderer.drawnLineCount = 0;
@@ -2907,7 +2907,7 @@ TEST(TextDecorationPosition, StrikeUsesGlyphBodyAndFollowsScriptScaling) {
 
 TEST(TextDecorationPosition, UnderlineStaysBelowBaseline) {
   GfxRenderer renderer;
-  ParsedText text(false, false, BlockStyle{}, 0);
+  ParsedText text(false, FocusReading::Off, BlockStyle{}, 0);
   text.addWord("example", EpdFontFamily::UNDERLINE);
   text.layoutAndExtractLines(renderer, 0, 200, [&](std::unique_ptr<TextBlock> line, uint32_t) {
     line->render(renderer, 0, 0, 20);

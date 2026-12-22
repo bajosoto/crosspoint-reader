@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "CjkBreaks.h"
+#include "FocusReading.h"
 #include "TokenBoundary.h"
 #include "hyphenation/HyphenationCommon.h"
 #include "hyphenation/Hyphenator.h"
@@ -206,9 +207,9 @@ bool allowsBreakAfterPreviousHyphen(const std::string_view prevToken, const std:
 }
 
 // Focus Reading renders the first `focusBoundary` bytes of a token bold and the rest at the
-// token's own style; 0 means no emphasis. The bold run is at most 9 codepoints (see addWord),
-// so it is copied to a stack buffer rather than a substring: this runs once per word during
-// pagination and must not allocate.
+// token's own style; 0 means no emphasis. The bold run is at most
+// FOCUS_READING_MAX_CODEPOINTS, so it is copied to a stack buffer rather than a substring: this
+// runs once per word during pagination and must not allocate.
 constexpr size_t FOCUS_PREFIX_BUF_SIZE = 40;
 
 // Bold prefix width plus kerning across the weight change. In LTR this is also
@@ -581,7 +582,7 @@ void ParsedText::addWord(std::string word, const EpdFontFamily::Style fontStyle,
 
   // Already-bold text should stay fully bold; focus splitting would make its suffix regular later.
   // Complex-script words never take a focus split: each half would shape on its own.
-  if (!this->focusReadingEnabled || (baseStyle & EpdFontFamily::BOLD) != 0 || scan.complexScript) {
+  if (this->focusReading == FocusReading::Off || (baseStyle & EpdFontFamily::BOLD) != 0 || scan.complexScript) {
     if (auto breakOffsets = explicitHyphenBreakByteOffsets(word, effectiveAttachToPrevious); !breakOffsets.empty()) {
       ensureTokenCapacity(breakOffsets.size() + 1);
       bool firstToken = true;
@@ -634,35 +635,16 @@ void ParsedText::addWord(std::string word, const EpdFontFamily::Style fontStyle,
       // Punctuation and Numbers stay regular
       pushStyledToken(segment, baseStyle, attach, noSpaceBefore, /*focusBoundary=*/0, segmentOffset, false);
     } else {
-      size_t charCount = 0;
-      const unsigned char* countPtr = reinterpret_cast<const unsigned char*>(segment.data());
-      const unsigned char* countEnd = countPtr + segment.length();
-
-      while (countPtr < countEnd) {
-        utf8NextCodepoint(&countPtr);
-        charCount++;
-      }
-
-      // Target 45% for 1-bold at 4 chars and 3-bold at 7 chars with floor truncation
-      constexpr size_t FOCUS_READING_PERCENT = 45;
-      size_t targetBoldChars = (charCount * FOCUS_READING_PERCENT) / 100;
-      targetBoldChars = std::clamp<size_t>(targetBoldChars, 1, 9);
-
-      if (targetBoldChars >= charCount) {
+      const size_t prefixBytes = focusReadingPrefixBytes(segment, focusReading);
+      if (prefixBytes >= segment.size()) {
         // Whole segment is bold - no suffix split needed
         pushStyledToken(segment, static_cast<EpdFontFamily::Style>(baseStyle | EpdFontFamily::BOLD), attach,
                         noSpaceBefore, /*focusBoundary=*/0, segmentOffset, false);
       } else {
-        countPtr = reinterpret_cast<const unsigned char*>(segment.data());
-        for (size_t i = 0; i < targetBoldChars; ++i) {
-          utf8NextCodepoint(&countPtr);
-        }
-        size_t splitByteOffset = countPtr - reinterpret_cast<const unsigned char*>(segment.data());
-
         // One token carrying the emphasis as a byte boundary, so the word stays whole for the
-        // hyphenator and the line breaker. The renderer applies BOLD to bytes [0, splitByteOffset).
-        pushStyledToken(segment, baseStyle, attach, noSpaceBefore,
-                        static_cast<uint8_t>(std::min<size_t>(splitByteOffset, 255)), segmentOffset, false);
+        // hyphenator and the line breaker. The renderer applies BOLD to bytes [0, prefixBytes).
+        pushStyledToken(segment, baseStyle, attach, noSpaceBefore, static_cast<uint8_t>(prefixBytes), segmentOffset,
+                        false);
       }
     }
   };

@@ -1,5 +1,7 @@
+#include <Epub/FocusReading.h>
 #include <Epub/ParsedText.h>
 #include <Epub/blocks/TextBlock.h>
+#include <Epub/hyphenation/Hyphenator.h>
 #include <GfxRenderer.h>
 #include <MiniBidi/BidiUtils.h>
 #include <gtest/gtest.h>
@@ -19,7 +21,7 @@ TEST(FocusReading, PreservesLetterOrderAndRunPlacement) {
             blockStyle.isRtl = rtlParagraph;
             blockStyle.directionDefined = true;
             blockStyle.characterSpacing = tracking;
-            ParsedText text(false, focus, blockStyle, 0);
+            ParsedText text(false, focus ? FocusReading::LetterPairs : FocusReading::Off, blockStyle, 0);
             text.addWord(word, style);
             text.layoutAndExtractLines(
                 renderer, 0, 400, [&](auto block, auto) { block->render(renderer, 0, 0, 0); }, true, tracking);
@@ -52,4 +54,113 @@ TEST(FocusReading, PreservesLetterOrderAndRunPlacement) {
       }
     }
   }
+}
+
+namespace {
+
+std::string split(const std::string& word, const FocusReading mode) {
+  const size_t bytes = focusReadingPrefixBytes(word, mode);
+  return word.substr(0, bytes) + "|" + word.substr(bytes);
+}
+
+struct LanguageScope {
+  explicit LanguageScope(const char* language) { Hyphenator::setPreferredLanguage(language); }
+  ~LanguageScope() { Hyphenator::setPreferredLanguage(""); }
+};
+
+}  // namespace
+
+TEST(FocusReading, LetterPairsStayTogether) {
+  const LanguageScope language("en-US");
+  const auto mode = FocusReading::LetterPairs;
+  for (const char* expected :
+       {"see|med", "Loo|ked", "oth|er", "th|e", "Sh|e", "app|le", "thr|ough", "nowh|ere", "b|een", "s|ee", "a|", "I|",
+        "ye|llow", "do|n't", "cou|ldn't"}) {
+    std::string word = expected;
+    word.erase(word.find('|'), 1);
+    EXPECT_EQ(split(word, mode), expected);
+  }
+}
+
+TEST(FocusReading, SyllablesUseTheBreakNearestToFortyFivePercent) {
+  const LanguageScope language("en");
+  const auto mode = FocusReading::Syllables;
+  for (const char* expected :
+       {"kitch|en", "fam|ily", "noth|ing", "believ|ing", "remem|ber", "under|standing", "Yes|terday", "happ|ened",
+        "li|ttle", "sitt|ing", "re|ally", "moth|er's"}) {
+    std::string word = expected;
+    word.erase(word.find('|'), 1);
+    EXPECT_EQ(split(word, mode), expected);
+  }
+  // No syllable break: same as LetterPairs.
+  EXPECT_EQ(split("seemed", mode), "see|med");
+  EXPECT_EQ(split("the", mode), "th|e");
+}
+
+TEST(FocusReading, FirstSyllableStopsAtTheFirstBreak) {
+  const LanguageScope language("en");
+  const auto mode = FocusReading::FirstSyllable;
+  EXPECT_EQ(split("believing", mode), "be|lieving");
+  EXPECT_EQ(split("remember", mode), "re|member");
+  EXPECT_EQ(split("understanding", mode), "un|derstanding");
+  EXPECT_EQ(split("happened", mode), "happ|ened");
+  EXPECT_EQ(split("seemed", mode), "see|med");
+}
+
+TEST(FocusReading, QuotesDoNotCountAsLetters) {
+  const LanguageScope language("en");
+  EXPECT_EQ(split("‘Kitchen", FocusReading::Syllables), "‘Kitch|en");
+  EXPECT_EQ(split("‘the’", FocusReading::LetterPairs), "‘th|e’");
+  EXPECT_EQ(split("’", FocusReading::LetterPairs), "|’");
+  EXPECT_EQ(split("‘a’", FocusReading::Syllables), "‘a|’");
+}
+
+TEST(FocusReading, OtherLanguages) {
+  {
+    const LanguageScope language("de");
+    EXPECT_EQ(split("Straße", FocusReading::Syllables), "Stra|ße");
+    EXPECT_EQ(split("essen", FocusReading::LetterPairs), "ess|en");
+    EXPECT_EQ(split("aber", FocusReading::LetterPairs), "a|ber");
+  }
+  // No patterns for the language, or none stated in the book.
+  EXPECT_EQ(split("kitchen", FocusReading::Syllables), "kit|chen");
+  EXPECT_EQ(split("happened", FocusReading::FirstSyllable), "happ|ened");
+}
+
+TEST(FocusReading, PrefixFitsTheFixedBuffers) {
+  for (const char* language : {"en", "de", "ru", ""}) {
+    const LanguageScope scope(language);
+    for (const auto mode : {FocusReading::LetterPairs, FocusReading::Syllables, FocusReading::FirstSyllable}) {
+      for (const std::string letter : {"e", "е", "𝐚", "'", "’"}) {
+        std::string word;
+        for (int count = 1; count <= 80; ++count) {
+          word += letter;
+          const size_t bytes = focusReadingPrefixBytes(word, mode);
+          EXPECT_LE(bytes, FOCUS_READING_MAX_CODEPOINTS * letter.size());
+          EXPECT_EQ(bytes % letter.size(), 0u);
+        }
+      }
+      EXPECT_LE(focusReadingPrefixBytes("Donaudampfschifffahrtsgesellschaft", mode), FOCUS_READING_MAX_CODEPOINTS);
+    }
+  }
+  EXPECT_EQ(focusReadingPrefixBytes("word", FocusReading::Off), 0u);
+}
+
+TEST(FocusReading, SkipsCommonEnglishWords) {
+  for (const auto base : {FocusReading::LetterPairs, FocusReading::Syllables, FocusReading::FirstSyllable}) {
+    const auto mode = skippingCommonWords(base);
+    const LanguageScope language("en-GB");
+    for (const char* word : {"the", "The", "I", "a", "through", "‘The’", "BECAUSE"}) {
+      EXPECT_EQ(focusReadingPrefixBytes(word, mode), 0u) << word;
+      EXPECT_GT(focusReadingPrefixBytes(word, base), 0u) << word;
+    }
+    for (const char* word : {"kitchen", "seemed", "thé", "throughout", "he's"}) {
+      EXPECT_EQ(split(word, mode), split(word, base));
+    }
+  }
+  {
+    const LanguageScope language("de");
+    EXPECT_EQ(split("was", skippingCommonWords(FocusReading::LetterPairs)), "w|as");
+  }
+  EXPECT_EQ(skippingCommonWords(FocusReading::Off), FocusReading::Off);
 }

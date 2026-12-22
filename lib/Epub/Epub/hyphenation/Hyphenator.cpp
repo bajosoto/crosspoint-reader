@@ -277,4 +277,13 @@ std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string& w
   return breaks;
 }
 
+std::vector<size_t> Hyphenator::syllableBreakIndexes(const std::vector<CodepointInfo>& cps) {
+  constexpr size_t MIN_LETTERS = 2;
+  return cachedHyphenator_ ? cachedHyphenator_->breakIndexes(cps, MIN_LETTERS, MIN_LETTERS) : std::vector<size_t>{};
+}
+
+bool Hyphenator::isPreferredLanguage(const char* primaryTag) {
+  return cachedHyphenator_ != nullptr && cachedHyphenator_ == getLanguageHyphenatorForPrimaryTag(primaryTag);
+}
+
 void Hyphenator::setPreferredLanguage(const std::string& lang) { cachedHyphenator_ = hyphenatorForLanguage(lang); }

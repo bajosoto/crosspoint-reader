@@ -14,6 +14,11 @@ class LanguageHyphenator {
     return liangBreakIndexes(cps, patterns_, config_);
   }
 
+  std::vector<size_t> breakIndexes(const std::vector<CodepointInfo>& cps, const size_t minPrefix,
+                                   const size_t minSuffix) const {
+    return liangBreakIndexes(cps, patterns_, LiangWordConfig(config_.isLetter, minPrefix, minSuffix));
+  }
+
   size_t minPrefix() const { return config_.minPrefix; }
   size_t minSuffix() const { return config_.minSuffix; }
 

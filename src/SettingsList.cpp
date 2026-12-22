@@ -110,8 +110,12 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
                          "publisherFonts", StrId::STR_CAT_READER)
            .withTextSettings());
 #endif
-  emit(SettingInfo::Toggle(StrId::STR_FOCUS_READING, &CrossPointSettings::focusReadingEnabled, "focusReadingEnabled",
-                           StrId::STR_CAT_READER)
+  emit(SettingInfo::Enum(StrId::STR_FOCUS_READING, &CrossPointSettings::focusReadingEnabled,
+                         {std::begin(FOCUS_READING_IDS), std::end(FOCUS_READING_IDS)}, "focusReadingEnabled",
+                         StrId::STR_CAT_READER)
+           .withTextSettings());
+  emit(SettingInfo::Toggle(StrId::STR_FOCUS_SKIP_COMMON, &CrossPointSettings::focusSkipCommonWords,
+                           "focusSkipCommonWords", StrId::STR_CAT_READER)
            .withTextSettings());
   emit(SettingInfo::Toggle(StrId::STR_HYPHENATION, &CrossPointSettings::hyphenationEnabled, "hyphenationEnabled",
                            StrId::STR_CAT_READER)

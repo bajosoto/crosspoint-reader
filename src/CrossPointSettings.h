@@ -371,8 +371,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t embeddedStyle = 1;
   // Book-embedded @font-face fonts (PublisherFonts); PSRAM boards only.
   uint8_t publisherFonts = 1;
-  // Focus Reading - emphasizes the first part of words with bold
+  // Focus Reading - emphasizes the first part of words with bold (index into FOCUS_READING_MODES)
   uint8_t focusReadingEnabled = 0;
+  // Focus Reading leaves the most common English words without emphasis
+  uint8_t focusSkipCommonWords = 0;
   uint8_t readerMenuStyle = READER_MENU_LIST;
   // SD card font family name (empty = use built-in fontFamily)
   char sdFontFamilyName[32] = "";
@@ -548,6 +550,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // viewport is renderer/orientation-derived, so the caller supplies it —
   // passing it in keeps a spec from ever existing in a half-filled state.
   // Unlocked for the same reason as statusBarSpec(); see the note above.
+  FocusReading getFocusReading() const;
   ReaderRenderSpec readerRenderSpec(uint16_t viewportWidth, uint16_t viewportHeight) const;
 
   static const char* getFilePath() { return "/.crosspoint/settings.json"; }
