@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "HyphenationCommon.h"
+
 class LanguageHyphenator;
 
 class Hyphenator {
@@ -34,6 +36,13 @@ class Hyphenator {
   //      pattern breaks were found). Used as a last resort to prevent a single oversized
   //      word from overflowing the page width.
   static std::vector<BreakInfo> breakOffsets(const std::string& word, bool includeFallback);
+
+  // Codepoint indexes of syllable breaks for the preferred language, at least two letters from
+  // each end. Empty when the language has no patterns or the word has no break.
+  static std::vector<size_t> syllableBreakIndexes(const std::vector<CodepointInfo>& cps);
+
+  // True when the preferred language is the one with this two-letter code.
+  static bool isPreferredLanguage(const char* primaryTag);
 
   // Provide a publication-level language hint (e.g. "en", "en-US", "ru") used to select hyphenation rules.
   static void setPreferredLanguage(const std::string& lang);

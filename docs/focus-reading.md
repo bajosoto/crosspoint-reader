@@ -9,9 +9,19 @@ Focus Reading is a reading aid that bolds the first portion of each word, guidin
 ## Enabling Focus Reading
 
 1. Open **Settings > Reader**
-2. Toggle **Focus Reading** on
+2. Open **Focus Reading** and choose a mode
 
-Toggling the setting invalidates affected EPUB section caches for the current layout, the same as changing font settings. Sections are rebuilt on demand, then page turns proceed as normal. No changes are made to your EPUB files.
+| Mode | Emphasized part | Examples |
+| --- | --- | --- |
+| Letter Pairs | About 45% of the word. Double letters and English letter teams (th, sh, ea, ou) stay together | **see**med, **oth**er, **beli**eving |
+| Syllables | Up to the syllable break nearest to 45% | **kitch**en, **noth**ing, **believ**ing |
+| First Syllable | Up to the first syllable break | **kitch**en, **re**member, **be**lieving |
+
+The syllable modes use the hyphenation patterns of the book's language and keep double letters together. Words without a syllable break, and books in a language without patterns, are split as in Letter Pairs.
+
+**Focus: Skip Common Words** leaves about 100 of the most common English words (the, and, was) without emphasis, in any mode. It applies to books whose language is English.
+
+Changing these settings invalidates affected EPUB section caches for the current layout, the same as changing font settings. Sections are rebuilt on demand, then page turns proceed as normal. No changes are made to your EPUB files.
 
 ## Examples
 

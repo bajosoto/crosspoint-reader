@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Epub/FocusReading.h>
+
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -23,7 +25,7 @@ struct PreviewKey {
   uint8_t paragraphIndentSpaces = 2;
   int8_t characterSpacing = 0;
   uint8_t wordSpacingPercent = 100;
-  bool focusReading = false;
+  FocusReading focusReading = FocusReading::Off;
   bool hyphenation = false;
   bool operator==(const PreviewKey&) const = default;
 };

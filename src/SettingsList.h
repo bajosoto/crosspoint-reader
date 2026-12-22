@@ -17,6 +17,7 @@
 #include "CrossPointSettings.h"
 #include "HomeButtonSettings.h"
 #include "KOReaderCredentialStore.h"
+#include "ReaderFocusReading.h"
 #include "ReaderFontSizes.h"
 #include "ReaderLineSpacing.h"
 #include "activities/settings/SettingsActivity.h"

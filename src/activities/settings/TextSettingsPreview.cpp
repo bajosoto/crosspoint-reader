@@ -4,6 +4,7 @@
 #include <Epub/ParsedText.h>
 #include <Epub/blocks/BlockStyle.h>
 #include <Epub/blocks/TextBlock.h>
+#include <Epub/hyphenation/Hyphenator.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -36,7 +37,9 @@ void relayout(PreviewLayout& layout, const GfxRenderer& renderer, int fontId, in
   style.alignment = toCssAlign(SETTINGS.paragraphAlignment);
   style.textAlignDefined = true;  // honor the user's choice; RTL auto-detected from text
 
-  ParsedText parsed(SETTINGS.hyphenationEnabled != 0, SETTINGS.focusReadingEnabled != 0, style,
+  // The sample is in the UI language. The reader sets the book's language when it loads a chapter.
+  Hyphenator::setPreferredLanguage(LANGUAGE_CODES[static_cast<size_t>(I18N.getLanguage())]);
+  ParsedText parsed(SETTINGS.hyphenationEnabled != 0, SETTINGS.getFocusReading(), style,
                     SETTINGS.paragraphIndentSpaces);
 
   // Feed one space-separated word at a time; addWord handles NFC/CJK/RTL/focus splitting
@@ -106,11 +109,12 @@ void renderPreview(const GfxRenderer& renderer, PreviewLayout& layout, int previ
                        .paragraphIndentSpaces = SETTINGS.paragraphIndentSpaces,
                        .characterSpacing = SETTINGS.getCharacterSpacing(),
                        .wordSpacingPercent = SETTINGS.wordSpacing,
-                       .focusReading = SETTINGS.focusReadingEnabled != 0,
+                       .focusReading = SETTINGS.getFocusReading(),
                        .hyphenation = SETTINGS.hyphenationEnabled != 0};
   if (key != layout.key) {
     if (auto* fcm = renderer.getFontCacheManager()) {
-      fcm->prewarmCache(fontId, I18N.get(StrId::STR_FONT_PREVIEW_TEXT), SETTINGS.focusReadingEnabled ? 0x03 : 0x01);
+      fcm->prewarmCache(fontId, I18N.get(StrId::STR_FONT_PREVIEW_TEXT),
+                        key.focusReading != FocusReading::Off ? 0x03 : 0x01);
     }
     relayout(layout, renderer, fontId, textWidth);
     layout.key = key;

@@ -13,6 +13,8 @@ const char* lookupHtmlEntity(const char*, size_t) { return nullptr; }
 #include <BidiUtils.h>
 
 std::vector<Hyphenator::BreakInfo> Hyphenator::breakOffsets(const std::string&, bool) { return {}; }
+std::vector<size_t> Hyphenator::syllableBreakIndexes(const std::vector<CodepointInfo>&) { return {}; }
+bool Hyphenator::isPreferredLanguage(const char*) { return false; }
 
 ImageBlock::ImageBlock(const std::string& imagePath, const std::string& srcPath, int16_t width, int16_t height)
     : imagePath(imagePath), srcPath(srcPath), width(width), height(height) {}

@@ -47,6 +47,7 @@
 #include "QrDisplayActivity.h"
 #include "QueuedTurns.h"
 #include "ReaderActivity.h"
+#include "ReaderFocusReading.h"
 #include "ReaderFontSizes.h"
 #include "ReaderLineSpacing.h"
 #include "ReaderToolbarUi.h"
@@ -2791,6 +2792,8 @@ std::string EpubReaderActivity::textRowValue(int row) const {
       return I18N.get(LINE_SPACING_IDS[SETTINGS.lineSpacing % CrossPointSettings::LINE_COMPRESSION_COUNT]);
     case 3:
       return I18N.get(kAlignIds[SETTINGS.paragraphAlignment % CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT]);
+    case 4:
+      return I18N.get(FOCUS_READING_IDS[focusReadingIndex(SETTINGS.focusReadingEnabled)]);
     default:
       return "";
   }
@@ -2838,6 +2841,13 @@ void EpubReaderActivity::showTextRowPopup(const int row) {
       overlayPopup.show(StrId::STR_PARA_ALIGNMENT, kAlignIds, static_cast<int>(std::size(kAlignIds)),
                         SETTINGS.paragraphAlignment % CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT, [this](int idx) {
                           SETTINGS.paragraphAlignment = static_cast<uint8_t>(idx);
+                          applyTextSettingLive();
+                        });
+      break;
+    case 4:
+      overlayPopup.show(StrId::STR_FOCUS_READING, FOCUS_READING_IDS, static_cast<int>(std::size(FOCUS_READING_IDS)),
+                        focusReadingIndex(SETTINGS.focusReadingEnabled), [this](int idx) {
+                          SETTINGS.focusReadingEnabled = static_cast<uint8_t>(idx);
                           applyTextSettingLive();
                         });
       break;
@@ -3026,9 +3036,6 @@ void EpubReaderActivity::renderOverlay() {
     model.itemCount = kTextRowCount;
     model.rowText = [this](int i) { return textRowName(i); };
     model.rowValue = [this](int i) { return textRowValue(i); };
-    model.rowCheckbox = [](void*, int i, freeink::ui::ListItem& item) {
-      if (i == 4) GUI.setCheckboxRow(item, SETTINGS.focusReadingEnabled);
-    };
   } else {
     model.panelTitle = tr(STR_TOOL_MORE);
     model.itemCount = static_cast<int>(moreItems.size());
@@ -3186,10 +3193,6 @@ void EpubReaderActivity::handleOverlayInput() {
                                  if (toolbarUi) toolbarUi->begin();  // the picker drew its own FUI screen
                                  requestUpdate();                    // re-render page + Text panel
                                });
-      } else if (panelIndex == 4) {
-        // Focus Reading is a genuine on/off: a tap toggles and applies live.
-        SETTINGS.focusReadingEnabled = SETTINGS.focusReadingEnabled ? 0 : 1;
-        applyTextSettingLive();
       } else {
         // Enum rows open the Settings-style option picker.
         showTextRowPopup(panelIndex);

@@ -665,7 +665,7 @@ struct SectionBin {
     bool hyphenationEnabled;
     bool embeddedStyle;
     u8 imageRendering;
-    bool focusReadingEnabled;
+    u8 focusReading;  // 0 off, 1 fixed 45% split (official builds), 2 letter pairs, 3 syllables, 4 first syllable; +0x80 skips common words
     s8 characterSpacing;
     u8 wordSpacingPercent;
 
