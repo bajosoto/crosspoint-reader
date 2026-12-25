@@ -34,6 +34,10 @@ void forEachBaseSetting(SettingVisitor visit, void* context) {
   // --- Display ---
   emit(SettingInfo::StaticEnum(StrId::STR_SLEEP_SCREEN, &CrossPointSettings::sleepScreen, SLEEP_SCREEN_VALUES,
                                "sleepScreen", StrId::STR_CAT_DISPLAY));
+#if FREEINK_DEVICE_X4PRO
+  emit(SettingInfo::Toggle(StrId::STR_SLEEP_SCREEN_BATTERY, &CrossPointSettings::sleepScreenBattery,
+                           "sleepScreenBattery", StrId::STR_CAT_DISPLAY));
+#endif
   emit(SettingInfo::Enum(StrId::STR_SLEEP_COVER_MODE, &CrossPointSettings::sleepScreenCoverMode,
                          {StrId::STR_FIT, StrId::STR_CROP}, "sleepScreenCoverMode", StrId::STR_CAT_DISPLAY));
   emit(SettingInfo::Enum(StrId::STR_SLEEP_COVER_FILTER, &CrossPointSettings::sleepScreenCoverFilter,

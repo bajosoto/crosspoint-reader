@@ -19,6 +19,10 @@
 #include <driver/gpio.h>
 #endif
 
+#if FREEINK_DEVICE_X4PRO
+#include <driver/rtc_io.h>
+#endif
+
 #if FREEINK_DEVICE_PAPERMONO
 #include <M5Pm1.h>
 #endif
@@ -155,7 +159,11 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool wakeOnHeldButton)
 #endif
 
   if (wakeOnHeldButton) {
+#if FREEINK_DEVICE_X4PRO
+    esp_sleep_enable_timer_wakeup(50 * 1000);  // 50 ms: long enough for sleep to start
+#else
     freeink::PowerManager::armPowerButtonWakeup();
+#endif
     freeink::PowerManager::deepSleep();
   }
   // Waits for the power button to be physically released (so holding it doesn't
@@ -197,6 +205,65 @@ bool HalPowerManager::holdWhileUsbPowered(HalGPIO& gpio, void (*onStatus)(bool c
     if (digitalRead(powerPin) == LOW) return true;
   }
   return false;
+}
+#endif
+
+#if FREEINK_DEVICE_X4PRO
+void HalPowerManager::armChargerWake() const {
+  const auto pin = static_cast<gpio_num_t>(BoardConfig::ACTIVE.batteryChargeStatus);
+  // ext1, used by the power button, can only watch for one level; ext0 adds the opposite one.
+  if (esp_sleep_enable_ext0_wakeup(pin, 1) != ESP_OK) {
+    LOG_ERR("PWR", "Charger wake not available");
+    return;
+  }
+  // Keep the line low without a charger, so it cannot float and wake the reader.
+  rtc_gpio_pullup_dis(pin);
+  rtc_gpio_pulldown_en(pin);
+}
+
+bool HalPowerManager::holdWhileCharging(const HalGPIO& gpio, const unsigned long minPressMs,
+                                        void (*onPercent)(uint16_t percent)) const {
+  constexpr unsigned long SETTLE_MS = 2000;  // ignores plug contact bounce
+  constexpr unsigned long BATTERY_CHECK_MS = 10000;
+  if (!gpio.isUsbConnected()) return false;
+
+  // The press that requested sleep may still be down; it must not end the hold.
+  while (gpio.isPowerButtonPhysicallyPressed()) delay(10);
+  setCpuFrequencyMhz(LOW_POWER_FREQ);
+  const unsigned long startMs = millis();
+  unsigned long lastChargingMs = startMs;
+  unsigned long lastCheckMs = 0;
+  int shown = -1;
+  bool pressed = false;
+  while (true) {
+    if (gpio.isPowerButtonPhysicallyPressed()) {
+      const unsigned long pressMs = millis();
+      while (gpio.isPowerButtonPhysicallyPressed() && millis() - pressMs < minPressMs) delay(5);
+      pressed = millis() - pressMs >= minPressMs;
+      if (pressed) break;
+    }
+    const unsigned long now = millis();
+    if (gpio.isUsbConnected()) {
+      lastChargingMs = now;
+    } else if (now - lastChargingMs >= SETTLE_MS) {
+      break;
+    }
+    if (now - startMs >= SETTLE_MS && lastChargingMs == now &&
+        (lastCheckMs == 0 || now - lastCheckMs >= BATTERY_CHECK_MS)) {
+      lastCheckMs = now;
+      uint16_t percent = 0;
+      // Only upwards, so a wavering reading does not keep flashing the panel.
+      if (readBatteryPercentage(percent) && percent > shown) {
+        shown = percent;
+        setCpuFrequencyMhz(normalFreq);
+        onPercent(percent);
+        setCpuFrequencyMhz(LOW_POWER_FREQ);
+      }
+    }
+    delay(10);
+  }
+  setCpuFrequencyMhz(normalFreq);
+  return pressed;
 }
 #endif
 

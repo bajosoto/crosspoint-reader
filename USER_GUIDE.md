@@ -226,6 +226,7 @@ Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **L
   - "Quick resume" - The text of the last page read will be displayed on the sleep screen and a moon icon is shown on the edge of the screen. Waking up the device will return to the same page of the opened book. This is useful for quickly resuming reading without waiting for the device to fully wake up and load the book.
   - "Transparent" - A transparent overlay image drawn over the current screen; see [Sleep Screen](#37-sleep-screen) below for more information
   - "Cover + Transparent" - The transparent overlay image drawn over the cover of the last opened book, falls back to "Transparent" behavior if there is no book cover
+- **Sleep Screen Battery % (Charging)** (X4 Pro only): Shows the battery level at the bottom of the sleep screen while the battery charges. Off by default; see [Sleep Screen](#37-sleep-screen) below for more information
 - **Sleep Screen Cover Mode**: How to display the book cover or custom sleep image:
   
   - "Fit" (default) - Scale the image to fit centered on the screen, padding with white borders as necessary
@@ -597,6 +598,15 @@ The **Sleep Screen** setting controls what is displayed when the device goes to 
 | **Transparent**    | A BMP or PNG overlay drawn over the current screen. Supports PNG and 32-bit BGRA alpha transparency, and treats white as transparent in regular BMPs. Falls back to **Dark** if no valid overlay image is found. |
 | **Cover + Transparent** | The **Transparent** overlay drawn over the cover of the last opened book, from any screen. Falls back to **Transparent** behavior if there is no book cover, and to the plain cover if no valid overlay image is found. |
 | **None**           | A blank screen.                                                                                                              |
+
+#### Battery level while charging (X4 Pro)
+
+Turn on **Sleep Screen Battery % (Charging)** to see the battery level at the bottom of any sleep screen while the battery charges. It also appears when you connect the charger to a sleeping reader, and it goes away when you unplug it.
+
+- The level follows every 1%. The screen flashes briefly each time it is redrawn.
+- It is white on a dark image and black on a light one.
+- The X4 Pro can only tell that the battery is charging, not that a cable is connected. The level therefore also goes away once the battery is full.
+- While the level is shown, hold the power button for about half a second to wake the reader (a click is enough if the power button's **Short click** is set to **Sleep**).
 
 #### Cover settings
 
