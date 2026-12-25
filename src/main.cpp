@@ -802,14 +802,18 @@ void setup() {
   constexpr unsigned long WAKE_HOLD_MS = PowerButtonInput::LONG_PRESS_MS;
   const bool wakeHoldVerified =
       wakeupReason != HalGPIO::WakeupReason::PowerButton || gpio.verifyPowerButtonWakeup(WAKE_HOLD_MS);
+  const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton ||
+                           wakeupReason == HalGPIO::WakeupReason::ChargeHoldButton;
+  // This press is already accepted; only read the buttons, so the recovery key below is seen.
+  if (wakeupReason == HalGPIO::WakeupReason::ChargeHoldButton) gpio.verifyPowerButtonWakeup(0);
 
   // X4 Pro and X4 Classic both map BTN_UP to GPIO0 — an ESP32-S3 boot strap — so
   // gate recovery on the non-strap Down key (GPIO7) to avoid a stuck-in-recovery loop.
   const auto recoveryButton = (BoardConfig::isX4Pro() || BoardConfig::isX4Classic()) ? MappedInputManager::Button::Down
                                                                                      : MappedInputManager::Button::Up;
   // The Picco has no second app slot to flash into (partitions_picco.csv).
-  const bool recoveryFirmwareMode = wakeupReason == HalGPIO::WakeupReason::PowerButton && !BoardConfig::isPaperMono() &&
-                                    !BoardConfig::isPicco() && mappedInputManager.isPressed(recoveryButton);
+  const bool recoveryFirmwareMode = isSleepWake && !BoardConfig::isPaperMono() && !BoardConfig::isPicco() &&
+                                    mappedInputManager.isPressed(recoveryButton);
 
   halTiltSensor.begin();
   halClock.begin();
@@ -832,8 +836,6 @@ void setup() {
   HalSystem::checkPanic();
 
   APP_STATE.loadFromFile();
-  const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton ||
-                           wakeupReason == HalGPIO::WakeupReason::ChargeHoldButton;
   const bool isPersistedSleepWake = isSleepWake && !APP_STATE.showBootScreen;
 
   if (recoveryFirmwareMode) {
