@@ -178,7 +178,9 @@ class HalGPIO {
   // Returns true once per edge (plug or unplug) since the last update()
   bool wasUsbStateChanged() const;
 
-  enum class WakeupReason { PowerButton, AfterFlash, AfterUSBPower, Other };
+  // ChargerConnected: the charger woke the reader from sleep (HalPowerManager::armChargerWake).
+  // ChargeHoldButton: a power press already accepted by holdWhileCharging().
+  enum class WakeupReason { PowerButton, AfterFlash, AfterUSBPower, ChargerConnected, ChargeHoldButton, Other };
 
   WakeupReason getWakeupReason() const;
 

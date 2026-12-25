@@ -42,8 +42,21 @@ class HalPowerManager {
   // Should be called inside main loop() to handle the currentLockMode
   // wakeOnHeldButton: arm the wake without waiting for the power button's
   // release, so a press that is still down wakes the device straight back up
-  // through the normal power-button wake path.
+  // through the normal power-button wake path. X4 Pro wakes at once instead,
+  // as holdWhileCharging() has already accepted the press.
   void startDeepSleep(HalGPIO& gpio, bool wakeOnHeldButton = false) const;
+
+#if FREEINK_DEVICE_X4PRO
+  // Lets the charger wake the next deep sleep, as well as the power button.
+  void armChargerWake() const;
+
+  // Stays awake at low CPU speed while the battery charges, calling onPercent
+  // with the first level and after each change worth a repaint. Returns true
+  // when the power button was held for minPressMs, false when charging stopped
+  // or was not happening. The board has no separate cable signal, so a full
+  // battery also counts as stopped.
+  bool holdWhileCharging(const HalGPIO& gpio, unsigned long minPressMs, void (*onPercent)(uint16_t percent)) const;
+#endif
 
 #if FREEINK_DEVICE_PICCO
   // While USB powers the device, light-sleep instead of deep sleep (deep sleep

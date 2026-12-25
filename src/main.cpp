@@ -54,6 +54,7 @@
 #include "WifiCredentialStore.h"
 #include "activities/Activity.h"
 #include "activities/ActivityManager.h"
+#include "activities/boot_sleep/SleepChargeFrame.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -589,6 +590,54 @@ static bool holdSleepWhileUsbPowered() {
 }
 #endif
 
+#if FREEINK_DEVICE_X4PRO
+static bool sleepBadgeShown = false;
+
+static void paintSleepBadge(const uint16_t percent) {
+  RenderLock lock;
+  sleepcharge::paint(renderer, percent);
+  sleepBadgeShown = true;
+}
+
+// Shows the battery level on the sleep screen until charging stops, then
+// removes it. Returns true when the power button ended the hold.
+static bool holdSleepWhileCharging() {
+  if (!sleepcharge::ready()) return false;
+  const unsigned long minPressMs =
+      SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::SLEEP ? 20 : PowerButtonInput::LONG_PRESS_MS;
+  sleepBadgeShown = false;
+  const bool buttonPressed = powerManager.holdWhileCharging(gpio, minPressMs, paintSleepBadge);
+  if (!buttonPressed && sleepBadgeShown) {
+    RenderLock lock;
+    sleepcharge::paint(renderer, -1);
+  }
+  return buttonPressed;
+}
+
+// Only with a saved image to paint: otherwise a connected charger would wake the reader again and again.
+static void armSleepChargerWake() {
+  if (SETTINGS.sleepScreenBattery && sleepcharge::saved()) powerManager.armChargerWake();
+}
+
+void setupDisplayAndFonts(bool seamless);
+
+// The charger woke a sleeping reader: show the battery level without starting up fully.
+static void showSleepBadgeAfterChargerWake() {
+  LOG_INF("SLP", "Woken by the charger");
+  deepSleepInProgress = true;
+  bleturner::beforeSleep(2000);
+  bool buttonPressed = false;
+  if (gpio.isUsbConnected() && sleepcharge::saved()) {
+    setupDisplayAndFonts(true);
+    if (sleepcharge::load(renderer)) buttonPressed = holdSleepWhileCharging();
+    display.deepSleep();
+  }
+  if (!buttonPressed) armSleepChargerWake();
+  Storage.prepareForDeepSleep();
+  powerManager.startDeepSleep(gpio, buttonPressed);
+}
+#endif
+
 // Enter deep sleep mode
 void enterDeepSleep(bool fromTimeout = false) {
   HalPowerManager::Lock powerLock;  // Ensure we are at normal CPU frequency for sleep preparation
@@ -639,6 +688,10 @@ void enterDeepSleep(bool fromTimeout = false) {
 
 #if FREEINK_DEVICE_PICCO
   const bool wakeOnHeldButton = holdSleepWhileUsbPowered();
+#elif FREEINK_DEVICE_X4PRO
+  sleepcharge::save();
+  const bool wakeOnHeldButton = holdSleepWhileCharging();
+  if (!wakeOnHeldButton) armSleepChargerWake();
 #else
   const bool wakeOnHeldButton = false;
 #endif
@@ -779,7 +832,8 @@ void setup() {
   HalSystem::checkPanic();
 
   APP_STATE.loadFromFile();
-  const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton;
+  const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton ||
+                           wakeupReason == HalGPIO::WakeupReason::ChargeHoldButton;
   const bool isPersistedSleepWake = isSleepWake && !APP_STATE.showBootScreen;
 
   if (recoveryFirmwareMode) {
@@ -832,6 +886,9 @@ void setup() {
       if (!wakeHoldVerified && SETTINGS.shortPwrBtn != CrossPointSettings::SHORT_PWRBTN::SLEEP &&
           !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected())) {
         LOG_DBG("MAIN", "Power-button wake not held for %lu ms, sleeping", WAKE_HOLD_MS);
+#if FREEINK_DEVICE_X4PRO
+        armSleepChargerWake();
+#endif
         Storage.prepareForDeepSleep();
         powerManager.startDeepSleep(gpio);
       }
@@ -854,6 +911,11 @@ void setup() {
 #else
       Storage.prepareForDeepSleep();
       powerManager.startDeepSleep(gpio);
+      break;
+#endif
+#if FREEINK_DEVICE_X4PRO
+    case HalGPIO::WakeupReason::ChargerConnected:
+      showSleepBadgeAfterChargerWake();
       break;
 #endif
     case HalGPIO::WakeupReason::AfterFlash:
