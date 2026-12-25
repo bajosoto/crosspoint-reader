@@ -5,14 +5,14 @@
 #include <HalDisplay.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <Memory.h>
 #include <esp_heap_caps.h>
 
-#include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <cstring>
 
 #include "CrossPointSettings.h"
-#include "components/UITheme.h"
 #include "fontIds.h"
 
 namespace sleepcharge {
@@ -55,38 +55,75 @@ HalDisplay::GrayscaleMode absoluteMode(const GfxRenderer& renderer) {
              : HalDisplay::GrayscaleMode::Absolute;
 }
 
-// maskOnly clears the badge area of an overlay gray plane: a zero bit keeps the B/W base.
-void drawBadge(const GfxRenderer& renderer, const int percent, const bool maskOnly) {
-  constexpr int PADDING_X = 12;
-  constexpr int PADDING_Y = 6;
-  constexpr int MARGIN = 12;
-  const auto& metrics = UITheme::getInstance().getMetrics();
+constexpr int BADGE_FONT = NOTOSANS_18_FONT_ID;
+constexpr int ICON_WIDTH = 46;
+constexpr int ICON_HEIGHT = 26;
+constexpr int ICON_TIP = 4;
+constexpr int ICON_GAP = 12;
+constexpr int BADGE_MARGIN = 24;
+
+struct Badge {
   char text[8];
-  snprintf(text, sizeof(text), "%d%%", percent);
+  int x, y, width, height;
+  bool black;
+};
+
+Badge layoutBadge(const GfxRenderer& renderer, const int percent) {
+  Badge badge{};
+  snprintf(badge.text, sizeof(badge.text), "%d%%", percent);
   int top, right, bottom, left;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
-  const int contentWidth =
-      metrics.batteryWidth + BaseTheme::batteryPercentSpacing + renderer.getTextWidth(SMALL_FONT_ID, text);
-  const int width = contentWidth + PADDING_X * 2;
-  const int height = renderer.getLineHeight(SMALL_FONT_ID) + PADDING_Y * 2;
-  const int x = (renderer.getScreenWidth() - width) / 2;
-  const int y = renderer.getScreenHeight() - bottom - MARGIN - height;
-  renderer.fillRect(x, y, width, height, maskOnly);
-  if (maskOnly) return;
-  renderer.drawRect(x, y, width, height, true);
-  // Drawn from percent alone: a new battery reading between gray planes would mix two badges.
-  const int iconX = x + PADDING_X;
-  const int iconY = y + (height - metrics.batteryHeight) / 2;
-  BaseTheme::drawBatteryOutline(renderer, iconX, iconY, metrics.batteryWidth, metrics.batteryHeight);
-  renderer.fillRect(iconX + 2, iconY + 2, metrics.batteryWidth - 5, metrics.batteryHeight - 4);
-  BaseTheme::drawBatteryLightningBolt(renderer, iconX + 4, iconY + 2);
-  renderer.drawText(SMALL_FONT_ID, iconX + metrics.batteryWidth + BaseTheme::batteryPercentSpacing, y + PADDING_Y,
-                    text);
+  badge.width = ICON_WIDTH + ICON_GAP + renderer.getTextWidth(BADGE_FONT, badge.text, EpdFontFamily::BOLD);
+  badge.height = ICON_HEIGHT;
+  badge.x = (renderer.getScreenWidth() - badge.width) / 2;
+  badge.y = renderer.getScreenHeight() - bottom - BADGE_MARGIN - badge.height;
+  return badge;
 }
 
-void prepareFrame(const GfxRenderer& renderer, const int index, const int percent) {
+// Black on a light image, white on a dark one.
+bool needsBlackInk(const GfxRenderer& renderer, const Badge& badge) {
+  // In absolute gray images the MSB plane alone separates light tones from dark ones.
+  const int plane = isGray() && header.absolute ? 2 : 0;
+  memcpy(renderer.getFrameBuffer(), frames + plane * header.planeBytes, header.planeBytes);
+  const size_t bytes = renderer.getRegionByteSize(badge.x, badge.y, badge.width, badge.height);
+  auto region = makeUniqueNoThrow<uint8_t[]>(bytes);
+  if (!region ||
+      !renderer.copyRegionToBuffer(badge.x, badge.y, badge.width, badge.height, region.get(), bytes)) {
+    return false;
+  }
+  size_t lightPixels = 0;
+  for (size_t i = 0; i < bytes; ++i) lightPixels += std::popcount(region[i]);
+  return lightPixels * 2 > bytes * 8;
+}
+
+// maskOnly clears the badge's pixels in an overlay gray plane: a zero bit keeps the B/W base.
+void drawBadge(const GfxRenderer& renderer, const Badge& badge, const bool maskOnly) {
+  const bool ink = maskOnly || badge.black;
+  const bool cutout = maskOnly || !badge.black;
+  const int x = badge.x;
+  const int y = badge.y;
+  constexpr int BODY_WIDTH = ICON_WIDTH - ICON_TIP - 2;
+  renderer.fillRoundedRect(x, y, BODY_WIDTH, ICON_HEIGHT, 6, ink ? Color::Black : Color::White);
+  renderer.fillRect(x + BODY_WIDTH + 2, y + 8, ICON_TIP, ICON_HEIGHT - 16, ink);
+  const int boltX[] = {x + 23, x + 11, x + 19, x + 17, x + 29, x + 21};
+  const int boltY[] = {y + 3, y + 15, y + 15, y + 23, y + 11, y + 11};
+  renderer.fillPolygon(boltX, boltY, 6, cutout);
+
+  int textY = y;
+  const auto font = renderer.getFontMap().find(BADGE_FONT);
+  if (font != renderer.getFontMap().end()) {
+    // Center the digits themselves on the icon, not the taller text line.
+    if (const auto glyph = font->second.getGlyph('0', EpdFontFamily::BOLD)) {
+      const int inkTop = renderer.getFontAscenderSize(BADGE_FONT) - static_cast<int>(glyph->top);
+      textY = y + (ICON_HEIGHT - static_cast<int>(glyph->height)) / 2 - inkTop;
+    }
+  }
+  renderer.drawText(BADGE_FONT, x + ICON_WIDTH + ICON_GAP, textY, badge.text, ink, EpdFontFamily::BOLD);
+}
+
+void prepareFrame(const GfxRenderer& renderer, const int index, const Badge* badge) {
   memcpy(renderer.getFrameBuffer(), frames + index * header.planeBytes, header.planeBytes);
-  if (percent >= 0) drawBadge(renderer, percent, index > 0 && !header.absolute);
+  if (badge) drawBadge(renderer, *badge, index > 0 && !header.absolute);
 }
 }  // namespace
 
@@ -152,7 +189,14 @@ bool load(GfxRenderer& renderer) {
 void paint(GfxRenderer& renderer, const int percent) {
   if (!ready()) return;
   renderer.setOrientation(static_cast<GfxRenderer::Orientation>(header.orientation));
-  prepareFrame(renderer, 0, percent);
+  Badge layout;
+  const Badge* badge = nullptr;
+  if (percent >= 0) {
+    layout = layoutBadge(renderer, percent);
+    layout.black = needsBlackInk(renderer, layout);
+    badge = &layout;
+  }
+  prepareFrame(renderer, 0, badge);
 
   const auto mode = absoluteMode(renderer);
   if (!isGray() || (header.absolute && !renderer.grayscaleCapabilities(mode).supported())) {
@@ -164,13 +208,13 @@ void paint(GfxRenderer& renderer, const int percent) {
   } else if (!renderer.displayGrayscaleBase(mode)) {
     return;
   }
-  prepareFrame(renderer, 1, percent);
+  prepareFrame(renderer, 1, badge);
   renderer.copyGrayscaleLsbBuffers();
-  prepareFrame(renderer, 2, percent);
+  prepareFrame(renderer, 2, badge);
   renderer.copyGrayscaleMsbBuffers();
   renderer.displayGrayBuffer();
   if (!header.absolute) {
-    prepareFrame(renderer, 0, percent);
+    prepareFrame(renderer, 0, badge);
     renderer.cleanupGrayscaleWithFrameBuffer();
   }
 }

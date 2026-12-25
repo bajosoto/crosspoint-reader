@@ -51,7 +51,7 @@ class HalPowerManager {
   void armChargerWake() const;
 
   // Stays awake at low CPU speed while the battery charges, calling onPercent
-  // with the first level and after each change worth a repaint. Returns true
+  // with the first level and each time it rises. Returns true
   // when the power button was held for minPressMs, false when charging stopped
   // or was not happening. The board has no separate cable signal, so a full
   // battery also counts as stopped.

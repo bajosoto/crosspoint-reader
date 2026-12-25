@@ -225,7 +225,6 @@ bool HalPowerManager::holdWhileCharging(const HalGPIO& gpio, const unsigned long
                                         void (*onPercent)(uint16_t percent)) const {
   constexpr unsigned long SETTLE_MS = 2000;  // ignores plug contact bounce
   constexpr unsigned long BATTERY_CHECK_MS = 10000;
-  constexpr int REPAINT_STEP = 5;  // each repaint flashes the whole panel
   if (!gpio.isUsbConnected()) return false;
 
   // The press that requested sleep may still be down; it must not end the hold.
@@ -253,8 +252,8 @@ bool HalPowerManager::holdWhileCharging(const HalGPIO& gpio, const unsigned long
         (lastCheckMs == 0 || now - lastCheckMs >= BATTERY_CHECK_MS)) {
       lastCheckMs = now;
       uint16_t percent = 0;
-      if (readBatteryPercentage(percent) &&
-          (shown < 0 || abs(percent - shown) >= REPAINT_STEP || (percent == 100 && shown != 100))) {
+      // Only upwards, so a wavering reading does not keep flashing the panel.
+      if (readBatteryPercentage(percent) && percent > shown) {
         shown = percent;
         setCpuFrequencyMhz(normalFreq);
         onPercent(percent);

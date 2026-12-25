@@ -77,10 +77,12 @@ int main() {
   // A one-second dropout does not end the hold.
   charging = [](unsigned long t) { return t < 600000 && !(t > 100000 && t < 101000); };
   assert(!run() && shown.size() == 1 && now > 600000);
-  // Repaints in steps of 5, plus the full level.
-  level = [](unsigned long t) { return std::min(100, 88 + static_cast<int>(t / 60000)); };
+  // Follows every percent up, and ignores a reading that wavers back.
+  level = [](unsigned long t) { return std::min(100, 93 + static_cast<int>(t / 60000)); };
   charging = until(1200000);
-  assert(!run() && shown == std::vector<int>({88, 93, 98, 100}));
+  assert(!run() && shown == std::vector<int>({93, 94, 95, 96, 97, 98, 99, 100}));
+  level = [](unsigned long t) { return t < 60000 || (t / 30000) % 2 ? 93 : 94; };
+  assert(!run() && shown == std::vector<int>({93, 94}));
   // An unreadable gauge is retried, never shown as 0.
   level = [](unsigned long t) { return t < 30000 ? -1 : 40; };
   assert(!run() && shown == std::vector<int>({40}));

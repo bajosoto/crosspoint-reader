@@ -603,7 +603,8 @@ The **Sleep Screen** setting controls what is displayed when the device goes to 
 
 Turn on **Sleep Screen Battery % (Charging)** to see the battery level at the bottom of any sleep screen while the battery charges. It also appears when you connect the charger to a sleeping reader, and it goes away when you unplug it.
 
-- The screen flashes each time the level is redrawn, so it is updated in steps of 5%.
+- The level follows every 1%. The screen flashes briefly each time it is redrawn.
+- It is white on a dark image and black on a light one.
 - The X4 Pro can only tell that the battery is charging, not that a cable is connected. The level therefore also goes away once the battery is full.
 - While the level is shown, hold the power button for about half a second to wake the reader (a click is enough if the power button's **Short click** is set to **Sleep**).
 
